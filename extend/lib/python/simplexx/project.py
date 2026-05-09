@@ -41,6 +41,26 @@ def create_project(
 ):
     """Create a new BDE-style project directory structure.
 
+    The layout follows BDE conventions:
+      <project_dir>/
+        CMakeLists.txt              # project() + enable_testing() + add_subdirectory(bde_name)
+        vcpkg.json
+        .simplexx/project.json
+        <bde_name>/
+          CMakeLists.txt            # find_package(BdeBuildSystem) + add_library + bbs_setup_target_uor
+          group/
+            <bde_name>.mem
+            <bde_name>.dep
+            <bde_name>.t.dep
+          <pkg1>/
+            package/
+              <pkg1>.mem
+              <pkg1>.dep
+              <pkg1>.t.dep
+            <pkg1>_component.h
+            <pkg1>_component.cpp
+            <pkg1>_component.t.cpp
+
     Args:
         project_dir: Path where the project should be created.
         project_name: Name of the project (will be sanitized for BDE).
@@ -61,8 +81,13 @@ def create_project(
 
     project_dir.mkdir(parents=True, exist_ok=True)
 
-    _create_group_metadata(project_dir, bde_name, packages)
-    _create_package_directories(project_dir, bde_name, packages, vcpkg_deps or [])
+    uor_dir = project_dir / bde_name
+    uor_dir.mkdir(exist_ok=True)
+
+    has_multiple_packages = len(packages) > 1
+    if has_multiple_packages:
+        _create_group_metadata(uor_dir, bde_name, packages)
+    _create_package_directories(uor_dir, bde_name, packages, vcpkg_deps or [], has_multiple_packages)
     _create_cmakelists(project_dir, bde_name, cpp_standard)
     _create_vcpkg_manifest(project_dir, bde_name, vcpkg_deps, cpp_standard)
     _create_project_config(
@@ -109,15 +134,27 @@ def _create_group_metadata(project_dir, bde_name, packages):
         )
 
 
-def _create_package_directories(project_dir, bde_name, packages, vcpkg_deps):
-    """Create package directories with metadata and skeleton source files."""
-    first_pkg = packages[0] if packages else None
-    for i, pkg_name in enumerate(packages):
-        pkg_dir = project_dir / pkg_name
-        pkg_dir.mkdir(exist_ok=True)
+def _create_package_directories(project_dir, bde_name, packages, vcpkg_deps, has_multiple_packages=True):
+    """Create package directories with metadata and skeleton source files.
 
-        pkg_meta_dir = pkg_dir / "package"
-        pkg_meta_dir.mkdir(exist_ok=True)
+    For a standalone package (has_multiple_packages=False), the package/
+    directory and source files go directly in the UOR root directory.
+
+    For a package group (has_multiple_packages=True), each package gets
+    its own subdirectory with package/ metadata.
+    """
+    first_pkg = packages[0] if packages else None
+
+    for i, pkg_name in enumerate(packages):
+        if has_multiple_packages:
+            pkg_dir = project_dir / pkg_name
+            pkg_dir.mkdir(exist_ok=True)
+            pkg_meta_dir = pkg_dir / "package"
+            pkg_meta_dir.mkdir(exist_ok=True)
+        else:
+            pkg_dir = project_dir
+            pkg_meta_dir = project_dir / "package"
+            pkg_meta_dir.mkdir(exist_ok=True)
 
         component_name = f"{pkg_name}_component"
         (pkg_meta_dir / f"{pkg_name}.mem").write_text(
@@ -125,7 +162,7 @@ def _create_package_directories(project_dir, bde_name, packages, vcpkg_deps):
         )
 
         pkg_dep_lines = [f"# Dependencies for {pkg_name}"]
-        if i > 0:
+        if has_multiple_packages and i > 0:
             pkg_dep_lines.append(first_pkg)
         if pkg_name == first_pkg and vcpkg_deps:
             for dep in vcpkg_deps:
@@ -237,25 +274,40 @@ def _create_component_files(pkg_dir, pkg_name, component_name):
 
 
 def _create_cmakelists(project_dir, bde_name, cpp_standard):
-    """Create the project CMakeLists.txt that integrates with BdeBuildSystem."""
-    cmake_content = f"""\
+    """Create the project CMakeLists.txt files.
+
+    Creates two CMakeLists.txt files:
+    1. Top-level: project() + enable_testing() + add_subdirectory(bde_name)
+    2. UOR-level: find_package(BdeBuildSystem) + add_library + bbs_setup_target_uor
+
+    This follows the BDE convention documented in create_library.rst.
+    """
+    ufid = bde_compat.default_ufid(cpp_standard)
+
+    top_level_cmake = f"""\
 cmake_minimum_required(VERSION 3.24)
 project({bde_name})
 
-if(BBS_BUILD_SYSTEM)
-    enable_testing()
-    find_package(BdeBuildSystem REQUIRED)
-    bbs_setup_target_uor({bde_name})
-else()
-    message(FATAL_ERROR
-        "This project requires BBS_BUILD_SYSTEM=ON. "
-        "Please use bbs_build to configure this project. "
-        "Run: eval $(bbs_build_env -u {bde_compat.default_ufid(cpp_standard)} -p <profile>) && bbs_build configure"
-    )
-endif()
+enable_testing()
+
+add_subdirectory({bde_name})
 """
 
-    (project_dir / "CMakeLists.txt").write_text(cmake_content)
+    (project_dir / "CMakeLists.txt").write_text(top_level_cmake)
+
+    uor_dir = project_dir / bde_name
+    uor_dir.mkdir(exist_ok=True)
+
+    uor_cmake = f"""\
+find_package(BdeBuildSystem REQUIRED)
+
+set(target {bde_name})
+
+add_library(${{target}} STATIC)
+bbs_setup_target_uor(${{target}})
+"""
+
+    (uor_dir / "CMakeLists.txt").write_text(uor_cmake)
 
 
 def _create_vcpkg_manifest(project_dir, bde_name, vcpkg_deps, cpp_standard):

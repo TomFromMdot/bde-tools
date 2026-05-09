@@ -3,7 +3,7 @@
 import argparse
 import sys
 
-from simplexx.commands import new, status, config, vcpkg
+from simplexx.commands import new, status, config, vcpkg, env, build
 
 
 def main():
@@ -25,6 +25,12 @@ def main():
     vcpkg.setup_parser(subparsers.add_parser(
         "vcpkg", help="Manage vcpkg dependencies"
     ))
+    env.setup_parser(subparsers.add_parser(
+        "env", help="Manage build environment (wraps bbs_build_env)"
+    ))
+    build.setup_parser(subparsers.add_parser(
+        "build", help="Configure, build, test, and install (wraps bbs_build)"
+    ))
 
     args = parser.parse_args()
 
@@ -37,6 +43,8 @@ def main():
         "status": status.run,
         "config": config.run,
         "vcpkg": vcpkg.run,
+        "env": env.run,
+        "build": build.run,
     }
 
     handler = handlers.get(args.command)
