@@ -130,7 +130,7 @@ def generate_vcpkg_json(project_name, dependencies=None, cpp_standard="cpp23"):
 
     manifest = {
         "name": project_name.lower().replace("_", "-"),
-        "version-string": "0.1.0",
+        "version": "0.1.0",
         "description": f"{project_name} - BDE-style C++ project",
         "dependencies": [],
     }

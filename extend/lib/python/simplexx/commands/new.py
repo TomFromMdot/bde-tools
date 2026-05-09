@@ -36,6 +36,12 @@ def setup_parser(parser):
         "Defaults to ./<project-name>",
     )
     parser.add_argument(
+        "--type",
+        choices=["library", "application"],
+        default="library",
+        help="Project type: 'library' (default) or 'application' (executable with main()).",
+    )
+    parser.add_argument(
         "--vcpkg-deps",
         nargs="+",
         help="vcpkg dependencies to add (e.g., fmt spdlog)",
@@ -85,13 +91,18 @@ def run(args):
     packages = args.packages or [bde_name]
     packages = [project_mod.sanitize_project_name(p) for p in packages]
 
+    is_application = args.type == "application"
+
     config = state_mod.load_config()
 
     if args.vcpkg_root:
         config["vcpkg_root"] = str(Path(args.vcpkg_root).resolve())
         state_mod.save_config(config)
 
+    project_type_label = "application" if is_application else "library"
+
     print(f"Creating Simplexx++ project: {project_name}")
+    print(f"  Type:         {project_type_label}")
     print(f"  BDE name:     {bde_name}")
     print(f"  C++ standard: {cpp_standard}")
     print(f"  UFID default: {bde_compat.default_ufid(cpp_standard)}")
@@ -105,6 +116,7 @@ def run(args):
         packages=packages,
         vcpkg_deps=args.vcpkg_deps,
         is_workspace=args.workspace,
+        is_application=is_application,
         git_init=not args.no_git,
     )
 
@@ -122,9 +134,8 @@ def run(args):
     print(f"\nProject '{project_name}' created successfully!")
     print(f"\nNext steps:")
     print(f"  cd {project_dir}")
-    print(f"  eval $(bbs_build_env -u {ufid} -p <profile>)")
-    print(f"  bbs_build configure")
-    print(f"  bbs_build build")
-    print(f"\nFor vcpkg integration:")
-    print(f"  export VCPKG_ROOT=<path-to-vcpkg>")
-    print(f"  bbs_build configure --cmake-flags=-DVCPKG_ROOT=$VCPKG_ROOT")
+    print(f"  simplexx++ env set")
+    print(f"  simplexx++ configure")
+    print(f"  simplexx++ build")
+    if not is_application:
+        print(f"  simplexx++ test")

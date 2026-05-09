@@ -308,11 +308,19 @@ def call_bbs_build(command, extra_args=None, env=None, cwd=None, verbose=False):
         if env_preview:
             print(f"  Environment: {env_preview}")
 
-    return subprocess.run(
-        cmd,
-        env=full_env,
-        cwd=str(cwd) if cwd else None,
-    )
+    try:
+        return subprocess.run(
+            cmd,
+            env=full_env,
+            cwd=str(cwd) if cwd else None,
+        )
+    except FileNotFoundError:
+        print(
+            f"Error: Cannot execute '{cmd[0]}'. "
+            "Make sure bde-tools is installed and on your PATH.",
+            file=sys.stderr,
+        )
+        sys.exit(1)
 
 
 def get_bbs_build_env_marker_env(env_dict):

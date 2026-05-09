@@ -37,29 +37,10 @@ def create_project(
     packages=None,
     vcpkg_deps=None,
     is_workspace=False,
+    is_application=False,
     git_init=True,
 ):
     """Create a new BDE-style project directory structure.
-
-    The layout follows BDE conventions:
-      <project_dir>/
-        CMakeLists.txt              # project() + enable_testing() + add_subdirectory(bde_name)
-        vcpkg.json
-        .simplexx/project.json
-        <bde_name>/
-          CMakeLists.txt            # find_package(BdeBuildSystem) + add_library + bbs_setup_target_uor
-          group/
-            <bde_name>.mem
-            <bde_name>.dep
-            <bde_name>.t.dep
-          <pkg1>/
-            package/
-              <pkg1>.mem
-              <pkg1>.dep
-              <pkg1>.t.dep
-            <pkg1>_component.h
-            <pkg1>_component.cpp
-            <pkg1>_component.t.cpp
 
     Args:
         project_dir: Path where the project should be created.
@@ -68,6 +49,7 @@ def create_project(
         packages: Optional list of package names. Defaults to [project_name].
         vcpkg_deps: Optional list of vcpkg dependency strings.
         is_workspace: If True, create a workspace-level CMakeLists.txt.
+        is_application: If True, create an executable project (add_executable + .m.cpp).
         git_init: If True, initialize a git repository.
 
     Returns:
@@ -87,12 +69,15 @@ def create_project(
     has_multiple_packages = len(packages) > 1
     if has_multiple_packages:
         _create_group_metadata(uor_dir, bde_name, packages)
-    _create_package_directories(uor_dir, bde_name, packages, vcpkg_deps or [], has_multiple_packages)
-    _create_cmakelists(project_dir, bde_name, cpp_standard)
+    _create_package_directories(uor_dir, bde_name, packages, vcpkg_deps or [], has_multiple_packages, is_application)
+    _create_cmakelists(project_dir, bde_name, cpp_standard, is_application)
     _create_vcpkg_manifest(project_dir, bde_name, vcpkg_deps, cpp_standard)
     _create_project_config(
-        project_dir, bde_name, cpp_standard, packages, vcpkg_deps
+        project_dir, bde_name, cpp_standard, packages, vcpkg_deps, is_application
     )
+
+    if is_application:
+        _create_main_source(uor_dir, bde_name, packages[0] if has_multiple_packages else bde_name, vcpkg_deps or [])
 
     if is_workspace:
         _create_workspace_cmakelists(project_dir)
@@ -123,18 +108,18 @@ def _create_group_metadata(project_dir, bde_name, packages):
     group_dep_path = group_dir / f"{bde_name}.dep"
     if not group_dep_path.exists():
         group_dep_path.write_text(
-            "# Package dependencies for {bde_name}\n"
-            "# Add external dependencies here (pkg-config names)\n"
+            f"# Package dependencies for {bde_name}\n"
+            f"# Add external dependencies here (pkg-config names)\n"
         )
 
     group_t_dep_path = group_dir / f"{bde_name}.t.dep"
     if not group_t_dep_path.exists():
         group_t_dep_path.write_text(
-            "# Test-only dependencies for {bde_name}\n"
+            f"# Test-only dependencies for {bde_name}\n"
         )
 
 
-def _create_package_directories(project_dir, bde_name, packages, vcpkg_deps, has_multiple_packages=True):
+def _create_package_directories(project_dir, bde_name, packages, vcpkg_deps, has_multiple_packages=True, is_application=False):
     """Create package directories with metadata and skeleton source files.
 
     For a standalone package (has_multiple_packages=False), the package/
@@ -156,7 +141,7 @@ def _create_package_directories(project_dir, bde_name, packages, vcpkg_deps, has
             pkg_meta_dir = project_dir / "package"
             pkg_meta_dir.mkdir(exist_ok=True)
 
-        component_name = f"{pkg_name}_component"
+        component_name = pkg_name
         (pkg_meta_dir / f"{pkg_name}.mem").write_text(
             f"{component_name}\n"
         )
@@ -273,12 +258,15 @@ def _create_component_files(pkg_dir, pkg_name, component_name):
     )
 
 
-def _create_cmakelists(project_dir, bde_name, cpp_standard):
+def _create_cmakelists(project_dir, bde_name, cpp_standard, is_application=False):
     """Create the project CMakeLists.txt files.
 
     Creates two CMakeLists.txt files:
     1. Top-level: project() + enable_testing() + add_subdirectory(bde_name)
-    2. UOR-level: find_package(BdeBuildSystem) + add_library + bbs_setup_target_uor
+    2. UOR-level: find_package(BdeBuildSystem) + target setup + bbs_setup_target_uor
+
+    For applications, uses add_executable with a companion library pattern.
+    For libraries, uses add_library STATIC.
 
     This follows the BDE convention documented in create_library.rst.
     """
@@ -298,7 +286,17 @@ add_subdirectory({bde_name})
     uor_dir = project_dir / bde_name
     uor_dir.mkdir(exist_ok=True)
 
-    uor_cmake = f"""\
+    if is_application:
+        uor_cmake = f"""\
+find_package(BdeBuildSystem REQUIRED)
+
+set(target {bde_name})
+
+add_executable(${{target}} ${{target}}.m.cpp)
+bbs_setup_target_uor(${{target}})
+"""
+    else:
+        uor_cmake = f"""\
 find_package(BdeBuildSystem REQUIRED)
 
 set(target {bde_name})
@@ -316,7 +314,7 @@ def _create_vcpkg_manifest(project_dir, bde_name, vcpkg_deps, cpp_standard):
 
 
 def _create_project_config(
-    project_dir, bde_name, cpp_standard, packages, vcpkg_deps
+    project_dir, bde_name, cpp_standard, packages, vcpkg_deps, is_application=False
 ):
     """Create .simplexx project configuration file."""
     config_dir = project_dir / ".simplexx"
@@ -331,6 +329,7 @@ def _create_project_config(
         "packages": packages,
         "vcpkg_deps": vcpkg_deps or [],
         "bde_compatible": True,
+        "is_application": is_application,
     }
 
     (config_dir / "project.json").write_text(
@@ -384,6 +383,36 @@ Write-Host "To configure this project with BDE:"
 Write-Host "  bbs_build_env -u {ufid} -p <profile>"
 Write-Host "  bbs_build configure"
 """
+
+
+def _create_main_source(uor_dir, bde_name, pkg_name, vcpkg_deps):
+    """Create the .m.cpp main entry point for an application.
+
+    BDE convention: an executable has a .m.cpp file containing main().
+    The companion library sources live alongside it in the UOR directory.
+    """
+    vcpkg_includes = ""
+    for dep in vcpkg_deps:
+        vcpkg_includes += f"#include <{dep}/{dep}.h>\n"
+    if vcpkg_deps:
+        vcpkg_includes += "\n"
+
+    main_src = f"""\
+// {bde_name}.m.cpp - main entry point for {bde_name} application
+
+#include <{pkg_name}.h>
+
+{vcpkg_includes}using namespace {pkg_name};
+
+int main(int argc, char* argv[])
+{{
+    {pkg_name.split('_')[-1].capitalize()} obj;
+    (void)obj.greet();
+    return 0;
+}}
+"""
+
+    (uor_dir / f"{bde_name}.m.cpp").write_text(main_src)
 
 
 def _create_workspace_cmakelists(project_dir):
