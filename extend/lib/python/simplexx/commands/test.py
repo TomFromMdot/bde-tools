@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 from simplexx import bbs_bridge
+from simplexx import env_manager
 from simplexx.commands import build_common
 
 
@@ -19,6 +20,14 @@ def setup_parser(parser):
 def run(args):
     """Run tests using bbs_build build --tests run."""
     env_dict, info, project_dir = build_common.resolve_env(args)
+
+    build_dir = env_manager.get_build_dir(project_dir, env_dict=env_dict)
+    if not build_dir.exists():
+        print(
+            "Error: Build directory not found. Run 'simplexx++ configure' first.",
+            file=sys.stderr,
+        )
+        sys.exit(1)
 
     bbs_env = build_common.get_bbs_env(env_dict)
 
