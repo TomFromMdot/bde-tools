@@ -11,6 +11,29 @@ simplexx++ build
 
 ---
 
+## Motivation
+
+> As a junior C++ developer attending industry conferences, I kept returning to
+> the same question: could BDE's physical architecture — its component hierarchy,
+> levelizable dependencies, and metadata-driven build — solve the file-level
+> chaos I struggled with in everyday projects? The more I examined my own
+> workflow, the clearer it became that the **real limitation is not the tools,
+> but ourselves**. Without architectural guardrails, a developer is left swimming
+> in an open sea — no prescribed direction, no structure, no built-in guidance.
+> Eventually, fatigue sets in and the project structure degrades into entropy.
+>
+> BDE provides a proven, battle-tested solution to these problems, but its
+> adoption requires understanding a substantial body of conventions, metadata
+> formats, and build-system internals. **Simplexx++ is my attempt to bridge that
+> gap** — to wrap the BDE architecture and BBS build system into a monolithic
+> project manager that handles scaffolding, environment, build orchestration,
+> and dependency management (including vcpkg integration) so that the developer
+> can focus on **writing code, not managing infrastructure.**
+>
+> — _Tommy, creator of Simplexx++_
+
+---
+
 ## Quick Start
 
 ```bash
@@ -34,22 +57,22 @@ simplexx++ test
 
 Simplexx++ provides flat CLI commands (no nesting):
 
-| Command | Description |
-|---|---|
-| `new` | Create a new BDE-style project (library or application) |
-| `env set` | Compute and cache BDE build environment (UFID + profile) |
-| `env show` | Show cached environment info |
-| `env list` | List available compiler profiles |
-| `env shell` | Print eval-able shell exports |
-| `configure` | Configure project (wraps `bbs_build configure`) |
-| `build` | Build project (wraps `bbs_build build`) |
-| `test` | Run tests (wraps `bbs_build --tests run`) |
-| `install` | Install project (wraps `bbs_build install`) |
-| `vcpkg` | Manage vcpkg dependencies (bootstrap/add/remove/install/info) |
-| `manage` | Manage project components, packages, and dependencies |
-| `status` | Show global state of all Simplexx++ projects |
-| `config` | Get or set global configuration |
-| `tutorial` | Show step-by-step walkthrough with ASCII art |
+| Command     | Description                                                   |
+| ----------- | ------------------------------------------------------------- |
+| `new`       | Create a new BDE-style project (library or application)       |
+| `env set`   | Compute and cache BDE build environment (UFID + profile)      |
+| `env show`  | Show cached environment info                                  |
+| `env list`  | List available compiler profiles                              |
+| `env shell` | Print eval-able shell exports                                 |
+| `configure` | Configure project (wraps `bbs_build configure`)               |
+| `build`     | Build project (wraps `bbs_build build`)                       |
+| `test`      | Run tests (wraps `bbs_build --tests run`)                     |
+| `install`   | Install project (wraps `bbs_build install`)                   |
+| `vcpkg`     | Manage vcpkg dependencies (bootstrap/add/remove/install/info) |
+| `manage`    | Manage project components, packages, and dependencies         |
+| `status`    | Show global state of all Simplexx++ projects                  |
+| `config`    | Get or set global configuration                               |
+| `tutorial`  | Show step-by-step walkthrough with ASCII art                  |
 
 ### The `new` command
 
@@ -104,6 +127,7 @@ simplexx++ tutorial
 ```
 
 Prints a complete step-by-step walkthrough with ASCII art, covering:
+
 - Prerequisites (compiler, CMake, Ninja, vcpkg)
 - Bootstrapping vcpkg
 - Creating a library project
@@ -157,6 +181,7 @@ myapp/
 ```
 
 Key differences from a library:
+
 - `.m.cpp` replaces `.h`/`.cpp`/`.t.cpp` — all app code goes in `.m.cpp`
 - `.mem` is **empty** — `.m.cpp` is auto-detected by BDE as `MAIN_SOURCE`
 - `add_executable(${target})` — no source arguments (BDE adds them via `target_sources`)
@@ -194,6 +219,7 @@ mygroup/
 Simplexx++ wraps BDE's `bbs_build` and `bbs_build_env` tools so you don't need to manually source environment variables.
 
 Steps:
+
 1. **`simplexx++ env set`** — computes UFID/profile via `bbs_build_env` and caches them
 2. **`simplexx++ configure`** — runs CMake via `bbs_build configure` with cached env
 3. **`simplexx++ build`** — compiles via `bbs_build build`
@@ -262,12 +288,14 @@ Key design decisions:
 BDE supports two library layouts:
 
 **Standalone package** — a single package at the UOR root:
+
 ```
 uor_dir/package/pkg.mem
 uor_dir/pkg.h, pkg.cpp, pkg.t.cpp
 ```
 
 **Package group** — multiple packages in subdirectories:
+
 ```
 uor_dir/group/group.mem          (lists all packages)
 uor_dir/core/package/core.mem
@@ -294,15 +322,16 @@ Use `simplexx++ new NAME -p pkg1 pkg2` to create a group from the start.
 
 UFID (Unified Build ID) format: `<buildtype>_<bitness>_<standard>`
 
-| Component | Values |
-|---|---|
-| buildtype | `dbg` (debug), `opt` (optimized), `safe`, `safe2`, etc. |
-| bitness | `64` or `32` |
-| standard | `cpp03`, `cpp11`, `cpp14`, `cpp17`, `cpp20`, `cpp23`, `cpp26` |
+| Component | Values                                                        |
+| --------- | ------------------------------------------------------------- |
+| buildtype | `dbg` (debug), `opt` (optimized), `safe`, `safe2`, etc.       |
+| bitness   | `64` or `32`                                                  |
+| standard  | `cpp03`, `cpp11`, `cpp14`, `cpp17`, `cpp20`, `cpp23`, `cpp26` |
 
 Example: `dbg_64_cpp23`
 
 View available compiler profiles:
+
 ```bash
 simplexx++ env list
 ```
