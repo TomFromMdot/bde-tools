@@ -24,7 +24,7 @@ def run(args):
     bbs_env = build_common.get_bbs_env(env_dict)
     toolchain, extra_cmake_flags = build_common.resolve_toolchain(args, env_dict, project_dir)
 
-    bbs_args = ["configure"]
+    bbs_args = []
 
     if args.clean:
         bbs_args.append("--clean")
@@ -44,12 +44,19 @@ def run(args):
     if args.build_dir:
         bbs_args.extend(["--build_dir", args.build_dir])
 
+    cmake_flags_parts = []
     if args.cmake_flags:
         for flag in args.cmake_flags.split(","):
-            bbs_args.extend(["--cmake-flags", flag])
+            flag = flag.strip()
+            if flag:
+                cmake_flags_parts.append(flag)
 
     for flag in extra_cmake_flags:
-        bbs_args.extend(["--cmake-flags", flag])
+        if flag:
+            cmake_flags_parts.append(flag)
+
+    if cmake_flags_parts:
+        bbs_args.append(f"--cmake-flags={','.join(cmake_flags_parts)}")
 
     cwd = project_dir if project_dir else Path.cwd()
 
