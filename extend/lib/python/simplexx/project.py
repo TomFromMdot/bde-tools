@@ -142,9 +142,13 @@ def _create_package_directories(project_dir, bde_name, packages, vcpkg_deps, has
             pkg_meta_dir.mkdir(exist_ok=True)
 
         component_name = pkg_name
-        (pkg_meta_dir / f"{pkg_name}.mem").write_text(
-            f"{component_name}\n"
-        )
+
+        if is_application:
+            (pkg_meta_dir / f"{pkg_name}.mem").write_text("")
+        else:
+            (pkg_meta_dir / f"{pkg_name}.mem").write_text(
+                f"{component_name}\n"
+            )
 
         pkg_dep_lines = [f"# Dependencies for {pkg_name}"]
         if has_multiple_packages and i > 0:
@@ -163,7 +167,8 @@ def _create_package_directories(project_dir, bde_name, packages, vcpkg_deps, has
                 f"# Test-only dependencies for {pkg_name}\n"
             )
 
-        _create_component_files(pkg_dir, pkg_name, component_name)
+        if not is_application:
+            _create_component_files(pkg_dir, pkg_name, component_name)
 
 
 def _create_component_files(pkg_dir, pkg_name, component_name):
@@ -292,7 +297,7 @@ find_package(BdeBuildSystem REQUIRED)
 
 set(target {bde_name})
 
-add_executable(${{target}} ${{target}}.m.cpp)
+add_executable(${{target}})
 bbs_setup_target_uor(${{target}})
 """
     else:
@@ -389,25 +394,23 @@ def _create_main_source(uor_dir, bde_name, pkg_name, vcpkg_deps):
     """Create the .m.cpp main entry point for an application.
 
     BDE convention: an executable has a .m.cpp file containing main().
-    The companion library sources live alongside it in the UOR directory.
+    The .mem file is empty since .m.cpp is auto-detected as MAIN_SOURCE.
+    All application logic lives in .m.cpp or in external library dependencies.
     """
     vcpkg_includes = ""
     for dep in vcpkg_deps:
-        vcpkg_includes += f"#include <{dep}/{dep}.h>\n"
+        vcpkg_includes += f"#include <{dep}.h>\n"
     if vcpkg_deps:
         vcpkg_includes += "\n"
 
     main_src = f"""\
 // {bde_name}.m.cpp - main entry point for {bde_name} application
 
-#include <{pkg_name}.h>
+{vcpkg_includes}#include <iostream>
 
-{vcpkg_includes}using namespace {pkg_name};
-
-int main(int argc, char* argv[])
+int main(int, char**)
 {{
-    {pkg_name.split('_')[-1].capitalize()} obj;
-    (void)obj.greet();
+    std::cout << "Hello from {bde_name}!" << std::endl;
     return 0;
 }}
 """

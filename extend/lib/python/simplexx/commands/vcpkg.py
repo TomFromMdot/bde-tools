@@ -152,7 +152,7 @@ def _cmd_add(args, config):
     else:
         vcpkg_manifest = {
             "name": project_config["name"],
-            "version-string": "0.1.0",
+            "version": "0.1.0",
             "dependencies": [],
         }
 

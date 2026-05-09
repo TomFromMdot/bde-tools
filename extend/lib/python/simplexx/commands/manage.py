@@ -60,8 +60,7 @@ def setup_parser(parser):
     list_sp = list_p.add_subparsers(dest="list_command")
 
     list_sp.add_parser("packages", help="List packages in the project")
-    list_sp.add_parser("components", help="List components in a package")
-    list_comp = list_sp.add_parser("components")
+    list_comp = list_sp.add_parser("components", help="List components in a package")
     list_comp.add_argument("-p", "--package", help="Package to list components for")
 
     list_deps = list_sp.add_parser("deps", help="List dependencies")

@@ -4,7 +4,7 @@ import argparse
 import sys
 
 from simplexx.commands import new, status, config, vcpkg, env
-from simplexx.commands import configure, build_cmd, test, install, manage
+from simplexx.commands import configure, build_cmd, test, install, manage, tutorial
 
 
 def main():
@@ -44,6 +44,9 @@ def main():
     manage.setup_parser(subparsers.add_parser(
         "manage", help="Manage project components, packages, and dependencies"
     ))
+    tutorial.setup_parser(subparsers.add_parser(
+        "tutorial", help="Show step-by-step tutorial with raylib example"
+    ))
 
     args = parser.parse_args()
 
@@ -62,6 +65,7 @@ def main():
         "config": config.run,
         "vcpkg": vcpkg.run,
         "manage": manage.run,
+        "tutorial": tutorial.run,
     }
 
     handler = handlers.get(args.command)
