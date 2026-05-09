@@ -1,0 +1,21 @@
+cmake_minimum_required(VERSION 3.24)
+project({{PROJECT_NAME}})
+
+if(BBS_BUILD_SYSTEM)
+    enable_testing()
+    find_package(BdeBuildSystem REQUIRED)
+
+    # vcpkg integration: if VCPKG_ROOT is set, include vcpkg toolchain
+    if(VCPKG_ROOT AND NOT VCPKG_TOOLCHAIN_FILE)
+        set(VCPKG_TOOLCHAIN_FILE "${VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake"
+            CACHE FILEPATH "vcpkg toolchain file")
+    endif()
+
+    bbs_setup_target_uor({{PROJECT_NAME}})
+else()
+    message(FATAL_ERROR
+        "This project requires BBS_BUILD_SYSTEM=ON. "
+        "Please use bbs_build to configure this project. "
+        "Run: eval $(bbs_build_env -u {{UFID}} -p <profile>) && bbs_build configure"
+    )
+endif()

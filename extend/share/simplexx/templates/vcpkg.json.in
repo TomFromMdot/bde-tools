@@ -1,0 +1,6 @@
+{
+  "name": "{{PROJECT_NAME_KEBAB}}",
+  "version-string": "0.1.0",
+  "description": "{{PROJECT_NAME}} - BDE-style C++ project",
+  "dependencies": [{{VCPKG_DEPS}}]
+}
